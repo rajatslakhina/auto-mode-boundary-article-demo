@@ -2,7 +2,7 @@
 
 **Write your iOS team's coding-agent boundary down once, compile it into Claude Code managed settings, and lint the settings people already have.**
 
-Article: (added after publish)
+Article: [Claude Code Auto Mode Is the Default Now. Write Your iOS Team's Boundary Down.](https://medium.com/@er.rajatlakhina/claude-code-auto-mode-is-the-default-now-write-your-ios-teams-boundary-down-d3549940f9d1) (Medium)
 
 Since Claude Code v2.1.283 and v2.1.284 (25 and 28 Sep 2026), interactive terminal and VS Code sessions start in auto mode when no permission mode is configured, "on every plan and provider" ([changelog](https://code.claude.com/docs/en/changelog)). In November it widened on Amazon Bedrock, Google Cloud's Agent Platform and Microsoft Foundry: v2.1.328 added Opus 4.6 and Sonnet 4.6 there ([DEV weekly roundup](https://dev.to/aicoding-guide/this-week-in-claude-code-codex-and-gemini-cli-week-of-november-22-2026-1ofi)), models today's permission-modes docs don't list as supported there, and v2.1.332 did the same for sessions moved to Sonnet 5 or 5.5 on Bedrock Mantle, Agent Platform and Foundry. (Pro, Max, Ultra and Team plans had it earlier, in sessions that fetch feature flags.) For interactive sessions with no mode set, the approval click is gone by default. This package is the thing I'd put in its place.
 
@@ -108,7 +108,7 @@ For the exact version in this repository:
 - `swift test`: 58 tests in 7 suites passed (Swift Testing counts each parameterized test once).
 - Demo app built with `xcodebuild` for a dedicated iPhone 18 Pro Simulator device (iOS 27.2 runtime), installed, launched for each screenshot (Verdicts top and bottom, Spec, Lint), confirmed still running after each launch, and screenshotted; the screenshots in `Demo/Screenshots/` come from that run.
 - The Simulator build ran from an empty `build/` folder after the clean library build. Library and app code verified at commit b1824db; later commits change only this README.
-- CI: (added after first push)
+- CI ([workflow](.github/workflows/ci.yml), [first run](https://github.com/rajatslakhina/auto-mode-boundary-article-demo/actions/runs/46654809872)): the `library` job (clean `swift build -Xswiftc -warnings-as-errors` and `swift test` on a hosted `macos-26` runner) passed. The `demo-on-simulator` job was not picked up by a hosted macOS runner on the first attempt (GitHub reported capacity constraints) and was re-queued; the Simulator evidence above is from the local run.
 
 ## Sources
 
