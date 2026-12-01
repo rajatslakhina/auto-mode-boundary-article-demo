@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  library:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Select the newest installed Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)"
+      - name: Toolchain
+        run: xcodebuild -version && swift --version
+      - name: swift build (warnings as errors)
+        run: swift build -Xswiftc -warnings-as-errors
+      - name: swift test
+        run: swift test
+
+  demo-on-simulator:
+    runs-on: macos-26
+    needs: library
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Select the newest installed Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)"
+      - name: Toolchain
+        run: xcodebuild -version
+      - name: Build, install, launch and screenshot on iOS Simulator
+        run: bash Scripts/simulator-screenshots.sh
+      - name: Upload screenshots
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: simulator-screenshots
+          path: |
+            Demo/Screenshots/verdicts.png
+            Demo/Screenshots/verdicts-bottom.png
+            Demo/Screenshots/spec.png
+            Demo/Screenshots/lint.png
