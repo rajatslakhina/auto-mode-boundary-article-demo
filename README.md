@@ -112,7 +112,7 @@ For the exact version in this repository:
 - `swift test`: 63 tests in 7 suites passed (Swift Testing counts each parameterized test once); `python3 -m unittest discover -s Scripts/hooks`: 8 tests passed (the hook's 57 must-ask commands (56 push spellings and one shell nested too deep to follow), 19 non-push commands, odd payloads and commands that fail to parse).
 - Demo app built with `xcodebuild` for a dedicated iPhone 18 Pro Simulator device (iOS 27.2 runtime), installed, launched for each screenshot (Verdicts top and bottom, Spec, Lint), confirmed still running after each launch, and screenshotted; the screenshots in `Demo/Screenshots/` come from that run.
 - The Simulator build ran from an empty `build/` folder after the clean library build. Library, hook and app code verified at commit 04055d9 (v1.2.0; v1.1.0 was verified at 63b931e, v1.0.0 at b1824db); later commits change only this README.
-- CI for v1.2.0: (added after push)
+- CI for v1.2.0 ([workflow](.github/workflows/ci.yml), [run](https://github.com/rajatslakhina/auto-mode-boundary-article-demo/actions/runs/46866094994) on a675cea, same code as 04055d9): the `library` job (clean `swift build -Xswiftc -warnings-as-errors`, `swift test` and the hook tests on a hosted `macos-26` runner) and the `demo-on-simulator` job (build, install, launch and screenshot on a hosted iOS Simulator) both passed.
 
 ## Sources
 
