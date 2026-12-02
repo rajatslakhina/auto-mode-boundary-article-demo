@@ -25,11 +25,20 @@ import Testing
         let group = try #require(settings.hooks?.preToolUse.first)
         #expect(settings.hooks?.preToolUse.count == 1)
         #expect(group.matcher == "Bash")
-        #expect(group.hooks == [ManagedSettings.CommandHook(type: "command", command: BoundarySpec.gitPushGuardCommand)])
+        #expect(group.hooks == [ManagedSettings.CommandHook(type: "command", command: BoundarySpec.gitPushGuardCommand, onFailure: nil)])
         #expect(settings.allowManagedHooksOnly == nil)
         let json = try ManagedSettingsCompiler.json(settings)
         #expect(json.contains("\"PreToolUse\""))
+        #expect(!json.contains("onFailure"))
         #expect(json.contains("python3 \\\"/Library/Application Support/ClaudeCode/hooks/git_push_guard.py\\\""))
+    }
+
+    @Test func blockOnFailureEmitsOnFailureBlock() throws {
+        var spec = BoundarySpec.iOSTeam
+        spec.bashHooksBlockOnFailure = true
+        let settings = ManagedSettingsCompiler.compile(spec)
+        #expect(settings.hooks?.preToolUse.first?.hooks.first?.onFailure == "block")
+        #expect(try ManagedSettingsCompiler.json(settings).contains("\"onFailure\" : \"block\""))
     }
 
     @Test func noHookCommandsMeansNoHooksKey() throws {

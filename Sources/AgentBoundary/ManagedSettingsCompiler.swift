@@ -28,6 +28,9 @@ public struct ManagedSettings: Codable, Sendable, Equatable {
     public struct CommandHook: Codable, Sendable, Equatable {
         public var type: String
         public var command: String
+        /// `"block"` stops the call when the hook can't start, crashes or times out
+        /// (Claude Code v2.1.295+). Omitted, Claude Code carries on with the call.
+        public var onFailure: String?
     }
 
     public struct HookGroup: Codable, Sendable, Equatable {
@@ -78,7 +81,10 @@ public enum ManagedSettingsCompiler {
         let hooks: ManagedSettings.Hooks? = spec.bashHookCommands.isEmpty ? nil : ManagedSettings.Hooks(
             preToolUse: [ManagedSettings.HookGroup(
                 matcher: "Bash",
-                hooks: spec.bashHookCommands.map { ManagedSettings.CommandHook(type: "command", command: $0) }
+                hooks: spec.bashHookCommands.map {
+                    ManagedSettings.CommandHook(
+                        type: "command", command: $0, onFailure: spec.bashHooksBlockOnFailure ? "block" : nil)
+                }
             )]
         )
         return ManagedSettings(

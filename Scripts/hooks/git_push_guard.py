@@ -5,31 +5,45 @@
 `git --no-pager push`, `/usr/bin/git push` and similar spellings. This hook strips git's
 global options and asks whenever the real subcommand is `push`.
 
-It can only make things stricter. Per the hooks docs, a PreToolUse "ask" sends the call to
+This hook only ever asks, so it can only make things stricter. Per the hooks docs, a PreToolUse "ask" sends the call to
 the permission prompt (in auto mode too, so the classifier doesn't decide it), and when
 several hooks disagree the precedence is deny > defer > ask > allow, so another hook's
 "allow" can't override it. Deny and ask rules are still evaluated whatever a hook returns.
 
 Limits: it doesn't expand git aliases (`git config alias.p push` then `git p`), `eval`,
-variables, or commands a script builds at run time. If the hook itself fails to run (no
-python3, a crash), Claude Code treats that as a non-blocking error and the call continues
-through the normal rules, so keep `Bash(git push *)` on ask as the first line.
+variables, or commands a script builds at run time. Heredoc bodies are skipped. If the
+command can't be parsed, the hook asks. If the hook itself can't run (no python3, a wrong
+path) and the hook entry leaves `onFailure` unset, as the preset compiles it, Claude Code
+carries on with the call through the normal rules, so keep `Bash(git push *)` on ask as
+the first line. `"onFailure": "block"` closes that gap at the cost of blocking every Bash
+call whenever the hook can't start.
 
 Input: the hook JSON on stdin. Output: an "ask" decision on stdout, or nothing.
 """
 import json
 import os
+import re
 import shlex
 import sys
 
 # git global options that take a separate argument (`-C dir`, `-c key=value`, ...).
 OPTIONS_WITH_ARGUMENT = {
     "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env",
+    "--attr-source", "--exec-path",
 }
 # Wrappers Claude Code strips before matching rules, plus env, sudo and exec.
 WRAPPERS = {"time", "nohup", "command", "builtin", "noglob", "nice", "timeout", "stdbuf",
             "env", "sudo", "xargs", "exec"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
+# Wrapper options that take a separate argument, so the argument isn't read as the program.
+WRAPPER_OPTIONS_WITH_ARGUMENT = {
+    "sudo": {"-u", "-g", "-h", "-p", "-C", "-D", "-r", "-t", "-U", "-T"},
+    "env": {"-u", "-C", "-S", "-P"},
+    "timeout": {"-s", "-k"},
+    "stdbuf": {"-i", "-o", "-e"},
+    "xargs": {"-n", "-I", "-L", "-P", "-s", "-d", "-E", "-a"},
+    "nice": {"-n"},
+}
 KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "time"}
 
 
@@ -99,10 +113,9 @@ def strip_prefixes(words):
             i += 1
         elif base in WRAPPERS:
             i += 1
-            if base == "nice" and i < len(words) and words[i] == "-n":
-                i += 2
+            takes_argument = WRAPPER_OPTIONS_WITH_ARGUMENT.get(base, set())
             while i < len(words) and words[i].startswith("-"):
-                i += 1
+                i += 2 if words[i] in takes_argument else 1
             if base == "timeout":
                 i += 1  # the duration
         else:
@@ -110,9 +123,27 @@ def strip_prefixes(words):
     return words[i:]
 
 
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+
+
+def without_heredoc_bodies(command):
+    """Drop the bodies of `<<EOF` heredocs: they're data, not commands."""
+    kept, delimiter, strip_tabs = [], None, False
+    for line in command.split("\n"):
+        if delimiter is not None:
+            if (line.lstrip("\t") if strip_tabs else line) == delimiter:
+                delimiter = None
+            continue
+        kept.append(line)
+        match = HEREDOC.search(line.replace("<<<", "   "))
+        if match:
+            delimiter, strip_tabs = match.group(2), line[match.start():].startswith("<<-")
+    return "\n".join(kept)
+
+
 def push_subcommand(command, depth=0):
     """Return the offending part if any part of `command` is a git push, else None."""
-    for part in split_commands(command):
+    for part in split_commands(without_heredoc_bodies(command)):
         try:
             words = shlex.split(part, posix=True)
         except ValueError:
@@ -127,8 +158,9 @@ def push_subcommand(command, depth=0):
             for k in range(1, len(words)):
                 w = words[k]
                 if w == "-c" or (w.startswith("-") and not w.startswith("--") and w.endswith("c")):
-                    if k + 1 < len(words):
-                        found = push_subcommand(words[k + 1], depth + 1)
+                    script_at = k + 2 if k + 1 < len(words) and words[k + 1] == "--" else k + 1
+                    if script_at < len(words):
+                        found = push_subcommand(words[script_at], depth + 1)
                         if found:
                             return found
                     break
@@ -152,21 +184,31 @@ def push_subcommand(command, depth=0):
     return None
 
 
-def decide(payload):
-    """The hook's decision for one PreToolUse payload: an "ask" dict, or None."""
-    if payload.get("tool_name") != "Bash":
-        return None
-    command = (payload.get("tool_input") or {}).get("command") or ""
-    found = push_subcommand(command)
-    if not found:
-        return None
+def ask(reason):
     return {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "ask",
-            "permissionDecisionReason": "git push needs a person, however it's spelled: " + found,
+            "permissionDecisionReason": reason,
         }
     }
+
+
+def decide(payload):
+    """The hook's decision for one PreToolUse payload: an "ask" dict, or None."""
+    if not isinstance(payload, dict) or payload.get("tool_name") != "Bash":
+        return None
+    tool_input = payload.get("tool_input")
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if not isinstance(command, str) or not command.strip():
+        return None
+    try:
+        found = push_subcommand(command)
+    except Exception:  # noqa: BLE001 - a command we can't parse gets a person, not a pass
+        return ask("git push guard couldn't parse this command, so it's asking")
+    if not found:
+        return None
+    return ask("git push needs a person, however it's spelled: " + found)
 
 
 def main():

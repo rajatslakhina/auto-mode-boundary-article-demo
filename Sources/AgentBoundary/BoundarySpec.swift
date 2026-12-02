@@ -52,10 +52,14 @@ public struct BoundarySpec: Sendable, Equatable {
     /// "don't ask again" click, resolves before the classifier ever sees the action.
     public var managedRulesOnly: Bool
     /// Commands run as `PreToolUse` hooks on every Bash call (`hooks.PreToolUse` with matcher
-    /// `Bash`). A hook can only add strictness here: its "allow" doesn't skip a deny or ask
+    /// `Bash`). Against the rules a hook can only add strictness: its "allow" doesn't skip a deny or ask
     /// rule, and across hooks the precedence is deny > defer > ask > allow. Managed hooks
     /// can't be removed by user or project settings.
     public var bashHookCommands: [String]
+    /// Sets `"onFailure": "block"` on those hooks: if a hook can't start, crashes or times out,
+    /// the Bash call is blocked instead of continuing. Off in the preset, because a Mac without
+    /// python3 or the script would then block every Bash call.
+    public var bashHooksBlockOnFailure: Bool
     /// `allowManagedHooksOnly`: block user, project, local and plugin hooks. Off in the preset;
     /// the managed hook already runs alongside them and can't be overridden by their "allow".
     public var managedHooksOnly: Bool
@@ -71,6 +75,7 @@ public struct BoundarySpec: Sendable, Equatable {
         blockReadsOutsideWorkingDirectories: Bool = false,
         managedRulesOnly: Bool = false,
         bashHookCommands: [String] = [],
+        bashHooksBlockOnFailure: Bool = false,
         managedHooksOnly: Bool = false
     ) {
         self.assets = assets
@@ -83,6 +88,7 @@ public struct BoundarySpec: Sendable, Equatable {
         self.blockReadsOutsideWorkingDirectories = blockReadsOutsideWorkingDirectories
         self.managedRulesOnly = managedRulesOnly
         self.bashHookCommands = bashHookCommands
+        self.bashHooksBlockOnFailure = bashHooksBlockOnFailure
         self.managedHooksOnly = managedHooksOnly
     }
 

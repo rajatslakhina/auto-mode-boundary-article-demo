@@ -31,6 +31,16 @@ ASKS = [
     "sh -c 'git -C . push'",
     "bash -lc \"git push origin main\"",
     "git -- push",
+    "sudo -u bob git push",
+    "env -u FOO git push",
+    "timeout -s KILL 60 git push",
+    "timeout -k 5 60 git push",
+    "stdbuf -o L git push",
+    "xargs -n 1 git push",
+    "xargs -I {} git push",
+    "git --attr-source x push",
+    "bash -c -- 'git push'",
+    "cat <<EOF > notes.md\nsome text\nEOF\ngit push",
 ]
 
 STAYS_QUIET = [
@@ -46,6 +56,9 @@ STAYS_QUIET = [
     "gh pr create --title push",
     "xcodebuild test -scheme Shop",
     "git remote -v",
+    "cat <<EOF > CONTRIBUTING.md\nRun git push when done.\nEOF",
+    "cat <<-'DOC'\n\tgit push origin main\n\tDOC",
+    "git log <<< 'git push'",
 ]
 
 
@@ -69,6 +82,22 @@ class GitPushGuardTests(unittest.TestCase):
 
     def test_other_tools_are_ignored(self):
         self.assertIsNone(guard.decide({"tool_name": "Read", "tool_input": {"file_path": "push"}}))
+
+    def test_odd_payloads_never_crash(self):
+        for payload in ([], "x", 1, None, {}, {"tool_name": "Bash"},
+                        {"tool_name": "Bash", "tool_input": "git push"},
+                        {"tool_name": "Bash", "tool_input": {"command": 7}},
+                        {"tool_name": "Bash", "tool_input": {"command": ""}}):
+            with self.subTest(payload=payload):
+                self.assertIsNone(guard.decide(payload))
+
+    def test_unparseable_commands_ask(self):
+        deep = "echo " + "$(" * 2000 + "x" + ")" * 2000
+        decision = guard.decide({"tool_name": "Bash", "tool_input": {"command": deep}})
+        self.assertEqual(decision["hookSpecificOutput"]["permissionDecision"], "ask")
+        for command in ["git push 'unbalanced", "echo (git push", "git status )"]:
+            with self.subTest(command=command):
+                guard.decide({"tool_name": "Bash", "tool_input": {"command": command}})
 
     def test_known_limit_aliases_are_not_expanded(self):
         # Documented limit: a git alias for push isn't recognised.
