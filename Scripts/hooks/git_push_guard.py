@@ -11,8 +11,10 @@ several hooks disagree the precedence is deny > defer > ask > allow, so another 
 "allow" can't override it. Deny and ask rules are still evaluated whatever a hook returns.
 
 Limits: it doesn't expand git aliases (`git config alias.p push` then `git p`), `eval`,
-variables, or commands a script builds at run time. Heredoc bodies are skipped. If the
-command can't be parsed, the hook asks. If the hook itself can't run (no python3, a wrong
+variables, commands a script builds at run time, or a script fed to a shell on stdin
+(`echo ... | sh`, `sh <<< ...`). Heredoc bodies are skipped. If parsing raises an error (for
+example, nesting too deep), the hook asks; unbalanced quotes fall back to a plain word
+split (bash would refuse to run such a command anyway). If the hook itself can't run (no python3, a wrong
 path) and the hook entry leaves `onFailure` unset, as the preset compiles it, Claude Code
 carries on with the call through the normal rules, so keep `Bash(git push *)` on ask as
 the first line. `"onFailure": "block"` closes that gap at the cost of blocking every Bash
@@ -33,18 +35,25 @@ OPTIONS_WITH_ARGUMENT = {
 }
 # Wrappers Claude Code strips before matching rules, plus env, sudo and exec.
 WRAPPERS = {"time", "nohup", "command", "builtin", "noglob", "nice", "timeout", "stdbuf",
-            "env", "sudo", "xargs", "exec"}
-SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
+            "env", "sudo", "xargs", "exec", "watch", "busybox"}
+SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
 # Wrapper options that take a separate argument, so the argument isn't read as the program.
 WRAPPER_OPTIONS_WITH_ARGUMENT = {
-    "sudo": {"-u", "-g", "-h", "-p", "-C", "-D", "-r", "-t", "-U", "-T"},
-    "env": {"-u", "-C", "-S", "-P"},
-    "timeout": {"-s", "-k"},
-    "stdbuf": {"-i", "-o", "-e"},
-    "xargs": {"-n", "-I", "-L", "-P", "-s", "-d", "-E", "-a"},
-    "nice": {"-n"},
+    "sudo": {"-u", "-g", "-h", "-p", "-C", "-D", "-r", "-t", "-U", "-T", "--user", "--group",
+             "--host", "--prompt", "--close-from", "--chdir", "--role", "--type",
+             "--other-user", "--command-timeout"},
+    "env": {"-u", "-C", "-P", "--unset", "--chdir"},
+    "timeout": {"-s", "-k", "--signal", "--kill-after"},
+    "stdbuf": {"-i", "-o", "-e", "--input", "--output", "--error"},
+    "xargs": {"-n", "-I", "-L", "-P", "-s", "-d", "-E", "-a", "--max-args", "--replace",
+              "--max-lines", "--max-procs", "--max-chars", "--delimiter", "--eof", "--arg-file"},
+    "nice": {"-n", "--adjustment"},
+    "watch": {"-n", "-d", "--interval"},
 }
-KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "time"}
+# `env -S 'cmd args'` runs its argument as a command line.
+ENV_SPLIT_STRING = {"-S", "--split-string"}
+KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "time",
+            "coproc"}
 
 
 def split_commands(command):
@@ -79,7 +88,8 @@ def split_commands(command):
             current += " x "
             i = end
         elif c == "\\":
-            current += command[i:i + 2]
+            if nxt != "\n":  # backslash-newline is a line continuation: bash drops both
+                current += command[i:i + 2]
             i += 1
         elif c in "\"'":
             if quote is None:
@@ -108,6 +118,8 @@ def strip_prefixes(words):
         name = w.split("=", 1)[0]
         if w in KEYWORDS:
             i += 1
+        elif w == "function":
+            i += 2  # the keyword and the function name
         elif "=" in w and name and (name[0].isalpha() or name[0] == "_") \
                 and name.replace("_", "a").isalnum():
             i += 1
@@ -115,6 +127,9 @@ def strip_prefixes(words):
             i += 1
             takes_argument = WRAPPER_OPTIONS_WITH_ARGUMENT.get(base, set())
             while i < len(words) and words[i].startswith("-"):
+                if base == "env" and words[i] in ENV_SPLIT_STRING and i + 1 < len(words):
+                    # `env -S 'git push'`: the rest is a command line; keep it as one word list.
+                    return shlex.split(words[i + 1]) + words[i + 2:]
                 i += 2 if words[i] in takes_argument else 1
             if base == "timeout":
                 i += 1  # the duration
@@ -123,11 +138,43 @@ def strip_prefixes(words):
     return words[i:]
 
 
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+HEREDOC = re.compile(
+    r"<<(-?)\s*(?:'([^']+)'|\"([^\"]+)\"|([A-Za-z_][A-Za-z0-9_]*)(?![^\s;&|<>()]))")
+
+
+def heredoc_start(line):
+    """Return (delimiter, strip_tabs) for a `<<` heredoc operator outside quotes and
+    outside `$(( ))` arithmetic, or None."""
+    quote, arithmetic, i = None, 0, 0
+    while i < len(line):
+        c = line[i]
+        if quote:
+            if c == quote:
+                quote = None
+            elif c == "\\" and quote == '"':
+                i += 1
+        elif c == "\\":
+            i += 1
+        elif c in "'\"":
+            quote = c
+        elif line.startswith("$((", i):
+            arithmetic += 1
+            i += 2
+        elif arithmetic and line.startswith("))", i):
+            arithmetic -= 1
+            i += 1
+        elif not arithmetic and line.startswith("<<", i) and not line.startswith("<<<", i):
+            match = HEREDOC.match(line, i)
+            if match:
+                return next(g for g in match.groups()[1:] if g), match.group(1) == "-"
+            i += 1
+        i += 1
+    return None
 
 
 def without_heredoc_bodies(command):
-    """Drop the bodies of `<<EOF` heredocs: they're data, not commands."""
+    """Drop the bodies of `<<EOF` heredocs: they're data, not commands. If a heredoc is
+    never closed, nothing is dropped."""
     kept, delimiter, strip_tabs = [], None, False
     for line in command.split("\n"):
         if delimiter is not None:
@@ -135,10 +182,10 @@ def without_heredoc_bodies(command):
                 delimiter = None
             continue
         kept.append(line)
-        match = HEREDOC.search(line.replace("<<<", "   "))
-        if match:
-            delimiter, strip_tabs = match.group(2), line[match.start():].startswith("<<-")
-    return "\n".join(kept)
+        found = heredoc_start(line)
+        if found:
+            delimiter, strip_tabs = found
+    return command if delimiter is not None else "\n".join(kept)
 
 
 def push_subcommand(command, depth=0):
@@ -154,7 +201,7 @@ def push_subcommand(command, depth=0):
         program = os.path.basename(words[0])
         if program in SHELLS:
             if depth >= 3:
-                continue
+                return part  # too deeply nested to follow: ask
             for k in range(1, len(words)):
                 w = words[k]
                 if w == "-c" or (w.startswith("-") and not w.startswith("--") and w.endswith("c")):

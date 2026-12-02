@@ -41,6 +41,26 @@ ASKS = [
     "git --attr-source x push",
     "bash -c -- 'git push'",
     "cat <<EOF > notes.md\nsome text\nEOF\ngit push",
+    "git --no-pager \\\n  push origin main",
+    "swift test && \\\n  git push origin main",
+    "git -C . \\\n  push",
+    "timeout --signal KILL 60 git push",
+    "sudo --user bob git push",
+    "env --unset FOO git push",
+    "env -S 'git push'",
+    "nice --adjustment 5 git push",
+    "xargs --max-args 1 git push",
+    "watch -n 5 git push",
+    "fish -c 'git push'",
+    "busybox sh -c 'git push'",
+    "coproc git push",
+    "function f { git push; }; f",
+    "f() { git push; }; f",
+    "echo \"<<EOF\"\ngit push",
+    "echo $((1<<X))\ngit push",
+    "cat <<EOF-X\nhi\nEOF-X\ngit push",
+    "cat <<EOF\nnever closed\ngit push",
+    "sh -c 'sh -c \"sh -c \\\"sh -c git-status\\\"\"'",
 ]
 
 STAYS_QUIET = [
@@ -95,9 +115,10 @@ class GitPushGuardTests(unittest.TestCase):
         deep = "echo " + "$(" * 2000 + "x" + ")" * 2000
         decision = guard.decide({"tool_name": "Bash", "tool_input": {"command": deep}})
         self.assertEqual(decision["hookSpecificOutput"]["permissionDecision"], "ask")
-        for command in ["git push 'unbalanced", "echo (git push", "git status )"]:
-            with self.subTest(command=command):
-                guard.decide({"tool_name": "Bash", "tool_input": {"command": command}})
+        # Unbalanced quotes fall back to a plain word split (bash wouldn't run these).
+        self.assertIsNotNone(guard.push_subcommand("git push 'unbalanced"))
+        self.assertIsNotNone(guard.push_subcommand("echo (git push"))
+        self.assertIsNone(guard.push_subcommand("git status )"))
 
     def test_known_limit_aliases_are_not_expanded(self):
         # Documented limit: a git alias for push isn't recognised.
