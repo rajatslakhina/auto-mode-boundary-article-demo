@@ -123,8 +123,27 @@ import Testing
     @Test func bareAndArgumentedPushBothAsk() {
         #expect(matcher.evaluate(.bash("git push"), against: rules) == .asked(PermissionRule(tool: .bash, specifier: "git push")))
         #expect(matcher.evaluate(.bash("git push origin main"), against: rules) == .asked(PermissionRule(tool: .bash, specifier: "git push *")))
-        // Prefix rules have limits: `git -C . push` isn't matched.
-        #expect(matcher.evaluate(.bash("git -C . push"), against: rules) == .classifier)
+    }
+
+    @Test(arguments: [
+        ("git -C . push origin main", "git -C *"),
+        ("git -c push.default=current push origin main", "git -c *"),
+        ("git -c http.extraHeader=x push", "git -c *"),
+        ("git --git-dir=.git push", "git --git-dir*"),
+        ("git --git-dir .git push", "git --git-dir*"),
+        ("git --work-tree=. push", "git --work-tree*"),
+        ("git -C Sub status", "git -C *")
+    ])
+    func gitGlobalOptionFormsAsk(command: String, rule: String) {
+        #expect(matcher.evaluate(.bash(command), against: rules) == .asked(PermissionRule(tool: .bash, specifier: rule)))
+    }
+
+    @Test func gitPrefixRulesStillHaveLimits() {
+        // Other spellings still fall through to the classifier.
+        #expect(matcher.evaluate(.bash("git --no-pager push"), against: rules) == .classifier)
+        #expect(matcher.evaluate(.bash("/usr/bin/git push"), against: rules) == .classifier)
+        // Plain read-only git is unaffected.
+        #expect(matcher.evaluate(.bash("git status"), against: rules) == .autoApproved)
     }
 
     @Test(arguments: [

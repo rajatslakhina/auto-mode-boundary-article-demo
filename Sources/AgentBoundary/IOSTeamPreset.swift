@@ -60,7 +60,14 @@ extension BoundarySpec {
         askCommands: bothForms(["git push", "gh workflow run", "gh release create", "gh run rerun"]) + [
             "gh api *",
             // Catches an upload export only when -exportArchive comes first.
-            "xcodebuild -exportArchive *"
+            "xcodebuild -exportArchive *",
+            // git's global options come before the subcommand, so `Bash(git push *)`
+            // misses `git -C . push` and `git -c … push` (the permissions docs list
+            // both). These ask for every git command spelled with those options,
+            // read-only ones included. Asking on all of `git *` and allowing read-only
+            // subcommands by name wouldn't work: ask is checked before allow, so every
+            // git command would prompt.
+            "git -C *", "git -c *", "git --git-dir*", "git --work-tree*"
         ],
         // No allow rules: even `xcodebuild test *` would approve running whatever code
         // the agent just wrote into tests, build phases or plugins.
