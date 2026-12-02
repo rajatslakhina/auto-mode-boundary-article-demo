@@ -14,13 +14,14 @@ still evaluated whatever a hook returns.
 
 Limits: it doesn't expand git aliases (`git config alias.p push` then `git p`), `eval`,
 variables, commands a script builds at run time, or a script fed to a shell on stdin
-(`echo ... | sh`, `sh <<< ...`). Heredoc bodies are skipped. If parsing raises an error
-(for example, nesting too deep), the hook asks; unbalanced quotes fall back to a plain
-word split (bash would refuse to run such a command anyway). If the hook itself can't run
-(no python3, a wrong path) and the hook entry leaves `onFailure` unset, as the preset
-compiles it, Claude Code carries on with the call through the normal rules, so keep
-`Bash(git push *)` on ask as the first line. `"onFailure": "block"` closes that gap at the
-cost of blocking every Bash call whenever the hook can't start.
+(`echo ... | sh`, `sh <<< ...`). Heredoc bodies are skipped (with an unquoted delimiter,
+`$( )` and backticks in the body are still checked, since bash runs them). If parsing
+raises an error (for example, nesting too deep), the hook asks; unbalanced quotes fall
+back to a plain word split (bash would refuse to run such a command anyway). If the hook
+itself can't run (no python3, a wrong path) and the hook entry leaves `onFailure` unset,
+as the preset compiles it, Claude Code carries on with the call through the normal rules,
+so keep `Bash(git push *)` on ask as the first line. `"onFailure": "block"` closes that
+gap at the cost of blocking every Bash call whenever the hook can't start.
 
 Input: the hook JSON on stdin. Output: an "ask" decision on stdout, or nothing.
 """
@@ -149,8 +150,8 @@ HEREDOC = re.compile(
 
 
 def heredoc_start(line):
-    """Return (delimiter, strip_tabs) for a `<<` heredoc operator outside quotes and
-    outside `$(( ))` arithmetic, or None."""
+    """Return (delimiter, strip_tabs, quoted) for a `<<` heredoc operator outside quotes
+    and outside `$(( ))` arithmetic, or None."""
     quote, arithmetic, i, outer = None, 0, 0, []
     while i < len(line):
         c = line[i]
@@ -178,25 +179,32 @@ def heredoc_start(line):
         elif not arithmetic and line.startswith("<<", i) and not line.startswith("<<<", i):
             match = HEREDOC.match(line, i)
             if match:
-                return next(g for g in match.groups()[1:] if g), match.group(1) == "-"
+                quoted = match.group(4) is None
+                return next(g for g in match.groups()[1:] if g), match.group(1) == "-", quoted
             i += 1
         i += 1
     return None
 
 
+SUBSTITUTION = re.compile(r"\$\([^\n]*\)|`[^`\n]*`")
+
+
 def without_heredoc_bodies(command):
-    """Drop the bodies of `<<EOF` heredocs: they're data, not commands. If a heredoc is
-    never closed, nothing is dropped."""
-    kept, delimiter, strip_tabs = [], None, False
+    """Drop the bodies of `<<EOF` heredocs: they're data, not commands, except that an
+    unquoted delimiter still runs `$( )` and backticks in the body, so those are kept. If a
+    heredoc is never closed, nothing is dropped."""
+    kept, delimiter, strip_tabs, quoted = [], None, False, True
     for line in command.split("\n"):
         if delimiter is not None:
             if (line.lstrip("\t") if strip_tabs else line) == delimiter:
                 delimiter = None
+            elif not quoted:
+                kept.extend(SUBSTITUTION.findall(line))
             continue
         kept.append(line)
         found = heredoc_start(line)
         if found:
-            delimiter, strip_tabs = found
+            delimiter, strip_tabs, quoted = found
     return command if delimiter is not None else "\n".join(kept)
 
 

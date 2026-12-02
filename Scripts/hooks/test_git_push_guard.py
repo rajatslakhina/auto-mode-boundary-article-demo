@@ -63,6 +63,8 @@ ASKS = [
     "# CI's waiting on this\ngit --no-pager push",
     "git status # what's left\ngit -C . push",
     "git commit -m \"$(cat <<'EOF'\nFix\nEOF\n)\" && git push",
+    "cat > notes.md <<EOF\nRun `git push` when done.\nEOF",
+    "cat > notes.md <<EOF\nPushed: $(git push 2>&1)\nEOF",
     "sh -c 'sh -c \"sh -c \\\"sh -c git-status\\\"\"'",
 ]
 
@@ -85,6 +87,7 @@ STAYS_QUIET = [
     "echo ${#files} # don't push yet",
     "git commit -m \"$(cat <<'EOF'\nGuard pushes\n\ngit push now asks first.\nEOF\n)\"",
     "gh pr create --body \"$(cat <<'EOF'\n## Test plan\ngit push origin feature\nEOF\n)\"",
+    "cat > notes.md <<'EOF'\nRun `git push` when done.\nEOF",
 ]
 
 
