@@ -72,7 +72,7 @@ The app has three tabs: **Verdicts** (ten sample actions against the compiled sp
 
 **Why not a PreToolUse hook instead?** Hooks are another enforcement point and work well for team-specific checks, but a hook sees the command text; it could read the script, but it can't reliably predict what the program opens at run time. For programs that open files themselves, the answer is still the sandbox or keeping keys off the machine.
 
-**What happens when the classifier can't answer: an outage, a rate limit, a dropped connection?** It fails closed. Per the [permission modes docs](https://code.claude.com/docs/en/permission-modes) and the [error reference](https://code.claude.com/docs/en/errors#auto-mode-cannot-determine-the-safety-of-an-action), when the classifier gives no verdict the action isn't approved: Claude Code says auto mode "cannot determine the safety" of it and you retry. Under server-side review, an action the server gives no verdict for is denied, and the turn can stop after ten in a row. Deny and ask rules are checked before the classifier, so they hold either way. Write this into your team's spec next to `hard_deny` so nobody has to guess.
+**What happens when the classifier can't answer: an outage, a rate limit, a dropped connection?** It fails closed. Per the [permission modes docs](https://code.claude.com/docs/en/permission-modes) and the [error reference](https://code.claude.com/docs/en/errors#auto-mode-cannot-determine-the-safety-of-an-action), when the classifier gives no verdict the action isn't approved: Claude Code says auto mode "cannot determine the safety" of it and you retry. Under server-side review, an action the server gives no verdict for is denied, and the turn can stop after ten responses in a row with no verdict. Deny and ask rules are checked before the classifier, so they hold either way. Write this into your team's spec next to `hard_deny` so nobody has to guess.
 
 **What does it NOT guarantee?** See [Honest limits](#honest-limits).
 
@@ -110,7 +110,7 @@ For the exact version in this repository:
 - `swift test`: 60 tests in 7 suites passed (Swift Testing counts each parameterized test once).
 - Demo app built with `xcodebuild` for a dedicated iPhone 18 Pro Simulator device (iOS 27.2 runtime), installed, launched for each screenshot (Verdicts top and bottom, Spec, Lint), confirmed still running after each launch, and screenshotted; the screenshots in `Demo/Screenshots/` come from that run.
 - The Simulator build ran from an empty `build/` folder after the clean library build. Library and app code verified at commit 63b931e (v1.1.0; v1.0.0 was verified at b1824db); later commits change only this README.
-- CI ([workflow](.github/workflows/ci.yml), [first run](https://github.com/rajatslakhina/auto-mode-boundary-article-demo/actions/runs/46654809872)): the `library` job (clean `swift build -Xswiftc -warnings-as-errors` and `swift test` on a hosted `macos-26` runner) passed. The `demo-on-simulator` job was not picked up by a hosted macOS runner on the first attempt (GitHub reported capacity constraints) and was re-queued; the Simulator evidence above is from the local run.
+- CI for v1.1.0: (added after push)
 
 ## Sources
 
