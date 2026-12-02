@@ -60,6 +60,8 @@ ASKS = [
     "echo $((1<<X))\ngit push",
     "cat <<EOF-X\nhi\nEOF-X\ngit push",
     "cat <<EOF\nnever closed\ngit push",
+    "# CI's waiting on this\ngit --no-pager push",
+    "git status # what's left\ngit -C . push",
     "sh -c 'sh -c \"sh -c \\\"sh -c git-status\\\"\"'",
 ]
 
@@ -79,6 +81,7 @@ STAYS_QUIET = [
     "cat <<EOF > CONTRIBUTING.md\nRun git push when done.\nEOF",
     "cat <<-'DOC'\n\tgit push origin main\n\tDOC",
     "git log <<< 'git push'",
+    "echo ${#files} # don't push yet",
 ]
 
 

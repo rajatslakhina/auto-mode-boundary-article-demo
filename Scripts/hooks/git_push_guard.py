@@ -94,6 +94,9 @@ def split_commands(command):
             if nxt != "\n":  # backslash-newline is a line continuation: bash drops both
                 current += command[i:i + 2]
             i += 1
+        elif c == "#" and quote is None and (not current.strip() or current[-1] in " \t"):
+            end = command.find("\n", i)  # a comment runs to the end of the line
+            i = (len(command) if end == -1 else end) - 1
         elif c in "\"'":
             if quote is None:
                 quote = c
@@ -258,7 +261,7 @@ def decide(payload):
         return ask("git push guard couldn't parse this command, so it's asking")
     if not found:
         return None
-    return ask("git push needs a person, however it's spelled: " + found)
+    return ask("git push needs a person: " + found)
 
 
 def main():
