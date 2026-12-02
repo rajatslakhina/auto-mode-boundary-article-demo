@@ -20,6 +20,28 @@ import Testing
         #expect(settings.allowManagedPermissionRulesOnly == true)
     }
 
+    @Test func presetCompilesTheGitPushGuardHook() throws {
+        let settings = ManagedSettingsCompiler.compile(.iOSTeam)
+        let group = try #require(settings.hooks?.preToolUse.first)
+        #expect(settings.hooks?.preToolUse.count == 1)
+        #expect(group.matcher == "Bash")
+        #expect(group.hooks == [ManagedSettings.CommandHook(type: "command", command: BoundarySpec.gitPushGuardCommand)])
+        #expect(settings.allowManagedHooksOnly == nil)
+        let json = try ManagedSettingsCompiler.json(settings)
+        #expect(json.contains("\"PreToolUse\""))
+        #expect(json.contains("python3 \\\"/Library/Application Support/ClaudeCode/hooks/git_push_guard.py\\\""))
+    }
+
+    @Test func noHookCommandsMeansNoHooksKey() throws {
+        var spec = BoundarySpec.iOSTeam
+        spec.bashHookCommands = []
+        spec.managedHooksOnly = true
+        let settings = ManagedSettingsCompiler.compile(spec)
+        #expect(settings.hooks == nil)
+        #expect(settings.allowManagedHooksOnly == true)
+        #expect(!(try ManagedSettingsCompiler.json(settings)).contains("PreToolUse"))
+    }
+
     @Test func autoModeListsAlwaysLeadWithDefaultsExactlyOnce() throws {
         let auto = try #require(ManagedSettingsCompiler.compile(.iOSTeam).autoMode)
         for list in [auto.environment, auto.softDeny, auto.hardDeny] {

@@ -22,6 +22,8 @@ jobs:
         run: swift build -Xswiftc -warnings-as-errors
       - name: swift test
         run: swift test
+      - name: Hook tests (git_push_guard.py)
+        run: python3 -m unittest discover -s Scripts/hooks -v
 
   demo-on-simulator:
     runs-on: macos-26

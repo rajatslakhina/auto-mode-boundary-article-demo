@@ -24,9 +24,30 @@ public struct ManagedSettings: Codable, Sendable, Equatable {
         }
     }
 
+    /// One `PreToolUse` command hook, run for every Bash call.
+    public struct CommandHook: Codable, Sendable, Equatable {
+        public var type: String
+        public var command: String
+    }
+
+    public struct HookGroup: Codable, Sendable, Equatable {
+        public var matcher: String
+        public var hooks: [CommandHook]
+    }
+
+    public struct Hooks: Codable, Sendable, Equatable {
+        public var preToolUse: [HookGroup]
+
+        enum CodingKeys: String, CodingKey {
+            case preToolUse = "PreToolUse"
+        }
+    }
+
     public var permissions: Permissions
     public var autoMode: AutoMode?
     public var allowManagedPermissionRulesOnly: Bool?
+    public var hooks: Hooks?
+    public var allowManagedHooksOnly: Bool?
 }
 
 public enum ManagedSettingsCompiler {
@@ -54,10 +75,18 @@ public enum ManagedSettingsCompiler {
                 hardDeny: withDefaults(hardDeny)
             )
         }
+        let hooks: ManagedSettings.Hooks? = spec.bashHookCommands.isEmpty ? nil : ManagedSettings.Hooks(
+            preToolUse: [ManagedSettings.HookGroup(
+                matcher: "Bash",
+                hooks: spec.bashHookCommands.map { ManagedSettings.CommandHook(type: "command", command: $0) }
+            )]
+        )
         return ManagedSettings(
             permissions: permissions,
             autoMode: autoMode,
-            allowManagedPermissionRulesOnly: spec.managedRulesOnly ? true : nil
+            allowManagedPermissionRulesOnly: spec.managedRulesOnly ? true : nil,
+            hooks: hooks,
+            allowManagedHooksOnly: spec.managedHooksOnly ? true : nil
         )
     }
 

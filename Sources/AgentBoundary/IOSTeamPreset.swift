@@ -88,8 +88,16 @@ extension BoundarySpec {
         ),
         startMode: nil,
         disableBypassPermissions: true,
-        managedRulesOnly: true
+        managedRulesOnly: true,
+        // Scripts/hooks/git_push_guard.py, deployed next to managed-settings.json: asks before
+        // any git push, however it's spelled. The `git -C`/`-c`/`--git-dir`/`--work-tree` ask
+        // rules above stay until the hook has been checked in real sessions.
+        bashHookCommands: [gitPushGuardCommand]
     )
+
+    /// The command the preset's PreToolUse hook runs. The path has a space, so it's quoted.
+    public static let gitPushGuardCommand =
+        "python3 \"/Library/Application Support/ClaudeCode/hooks/git_push_guard.py\""
 
     /// `["git push"]` → `["git push", "git push *"]`.
     static func bothForms(_ commands: [String]) -> [String] {

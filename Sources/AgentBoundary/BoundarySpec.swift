@@ -51,6 +51,14 @@ public struct BoundarySpec: Sendable, Equatable {
     /// rules. Without it, an allow rule in user or project settings, or one saved by a
     /// "don't ask again" click, resolves before the classifier ever sees the action.
     public var managedRulesOnly: Bool
+    /// Commands run as `PreToolUse` hooks on every Bash call (`hooks.PreToolUse` with matcher
+    /// `Bash`). A hook can only add strictness here: its "allow" doesn't skip a deny or ask
+    /// rule, and across hooks the precedence is deny > defer > ask > allow. Managed hooks
+    /// can't be removed by user or project settings.
+    public var bashHookCommands: [String]
+    /// `allowManagedHooksOnly`: block user, project, local and plugin hooks. Off in the preset;
+    /// the managed hook already runs alongside them and can't be overridden by their "allow".
+    public var managedHooksOnly: Bool
 
     public init(
         assets: [ProtectedAsset],
@@ -61,7 +69,9 @@ public struct BoundarySpec: Sendable, Equatable {
         startMode: PermissionMode? = nil,
         disableBypassPermissions: Bool = true,
         blockReadsOutsideWorkingDirectories: Bool = false,
-        managedRulesOnly: Bool = false
+        managedRulesOnly: Bool = false,
+        bashHookCommands: [String] = [],
+        managedHooksOnly: Bool = false
     ) {
         self.assets = assets
         self.deniedCommands = deniedCommands
@@ -72,6 +82,8 @@ public struct BoundarySpec: Sendable, Equatable {
         self.disableBypassPermissions = disableBypassPermissions
         self.blockReadsOutsideWorkingDirectories = blockReadsOutsideWorkingDirectories
         self.managedRulesOnly = managedRulesOnly
+        self.bashHookCommands = bashHookCommands
+        self.managedHooksOnly = managedHooksOnly
     }
 
     public var ruleSet: RuleSet {
