@@ -151,14 +151,20 @@ HEREDOC = re.compile(
 def heredoc_start(line):
     """Return (delimiter, strip_tabs) for a `<<` heredoc operator outside quotes and
     outside `$(( ))` arithmetic, or None."""
-    quote, arithmetic, i = None, 0, 0
+    quote, arithmetic, i, outer = None, 0, 0, []
     while i < len(line):
         c = line[i]
-        if quote:
+        if quote == '"' and line.startswith("$(", i) and not line.startswith("$((", i):
+            outer.append(quote)  # "$( ... )" opens an unquoted context
+            quote = None
+            i += 1
+        elif quote:
             if c == quote:
                 quote = None
             elif c == "\\" and quote == '"':
                 i += 1
+        elif c == ")" and outer:
+            quote = outer.pop()
         elif c == "\\":
             i += 1
         elif c in "'\"":
