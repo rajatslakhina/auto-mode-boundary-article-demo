@@ -111,7 +111,7 @@ For the exact version in this repository:
 - `swift build -Xswiftc -warnings-as-errors` from a clean `.build`: passed (Xcode 27.2, Swift 6.4.2, macOS).
 - `swift test`: 63 tests in 7 suites passed (Swift Testing counts each parameterized test once); `python3 -m unittest discover -s Scripts/hooks`: 8 tests passed (the hook's 52 push spellings, 15 non-push commands, odd payloads and commands that fail to parse).
 - Demo app built with `xcodebuild` for a dedicated iPhone 18 Pro Simulator device (iOS 27.2 runtime), installed, launched for each screenshot (Verdicts top and bottom, Spec, Lint), confirmed still running after each launch, and screenshotted; the screenshots in `Demo/Screenshots/` come from that run.
-- The Simulator build ran from an empty `build/` folder after the clean library build. Library and app code verified at commit aec277b (v1.2.0; v1.1.0 was verified at 63b931e, v1.0.0 at b1824db); later commits change only this README.
+- The Simulator build ran from an empty `build/` folder after the clean library build. Library and app code verified at commit 7f36b24 (v1.2.0; v1.1.0 was verified at 63b931e, v1.0.0 at b1824db); later commits change only this README.
 - CI for v1.2.0: (added after push)
 
 ## Sources
