@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
-"""Claude Code PreToolUse hook: ask a person before any `git push`, however it's spelled.
+"""Claude Code PreToolUse hook: ask a person before `git push`, including spellings a prefix
+rule misses.
 
 `Bash(git push *)` is a prefix rule, so it misses `git -C . push`, `git -c k=v push`,
 `git --no-pager push`, `/usr/bin/git push` and similar spellings. This hook strips git's
 global options and asks whenever the real subcommand is `push`.
 
-This hook only ever asks, so it can only make things stricter. Per the hooks docs, a PreToolUse "ask" sends the call to
-the permission prompt (in auto mode too, so the classifier doesn't decide it), and when
-several hooks disagree the precedence is deny > defer > ask > allow, so another hook's
-"allow" can't override it. Deny and ask rules are still evaluated whatever a hook returns.
+This hook only ever asks, so it can only make things stricter. Per the hooks docs, a
+PreToolUse "ask" sends the call to the permission prompt (in auto mode too, so the
+classifier doesn't decide it), and when several hooks disagree the precedence is deny >
+defer > ask > allow, so another hook's "allow" can't override it. Deny and ask rules are
+still evaluated whatever a hook returns.
 
 Limits: it doesn't expand git aliases (`git config alias.p push` then `git p`), `eval`,
 variables, commands a script builds at run time, or a script fed to a shell on stdin
-(`echo ... | sh`, `sh <<< ...`). Heredoc bodies are skipped. If parsing raises an error (for
-example, nesting too deep), the hook asks; unbalanced quotes fall back to a plain word
-split (bash would refuse to run such a command anyway). If the hook itself can't run (no python3, a wrong
-path) and the hook entry leaves `onFailure` unset, as the preset compiles it, Claude Code
-carries on with the call through the normal rules, so keep `Bash(git push *)` on ask as
-the first line. `"onFailure": "block"` closes that gap at the cost of blocking every Bash
-call whenever the hook can't start.
+(`echo ... | sh`, `sh <<< ...`). Heredoc bodies are skipped. If parsing raises an error
+(for example, nesting too deep), the hook asks; unbalanced quotes fall back to a plain
+word split (bash would refuse to run such a command anyway). If the hook itself can't run
+(no python3, a wrong path) and the hook entry leaves `onFailure` unset, as the preset
+compiles it, Claude Code carries on with the call through the normal rules, so keep
+`Bash(git push *)` on ask as the first line. `"onFailure": "block"` closes that gap at the
+cost of blocking every Bash call whenever the hook can't start.
 
 Input: the hook JSON on stdin. Output: an "ask" decision on stdout, or nothing.
 """
@@ -33,7 +35,8 @@ OPTIONS_WITH_ARGUMENT = {
     "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env",
     "--attr-source", "--exec-path",
 }
-# Wrappers Claude Code strips before matching rules, plus env, sudo and exec.
+# Wrappers Claude Code strips before matching rules (xargs only when bare), plus env, sudo,
+# exec, watch and busybox.
 WRAPPERS = {"time", "nohup", "command", "builtin", "noglob", "nice", "timeout", "stdbuf",
             "env", "sudo", "xargs", "exec", "watch", "busybox"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
