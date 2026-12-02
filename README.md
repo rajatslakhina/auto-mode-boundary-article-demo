@@ -109,7 +109,7 @@ For the exact version in this repository:
 - `swift build -Xswiftc -warnings-as-errors` from a clean `.build`: passed (Xcode 27.2, Swift 6.4.2, macOS).
 - `swift test`: 60 tests in 7 suites passed (Swift Testing counts each parameterized test once).
 - Demo app built with `xcodebuild` for a dedicated iPhone 18 Pro Simulator device (iOS 27.2 runtime), installed, launched for each screenshot (Verdicts top and bottom, Spec, Lint), confirmed still running after each launch, and screenshotted; the screenshots in `Demo/Screenshots/` come from that run.
-- The Simulator build ran from an empty `build/` folder after the clean library build. Library and app code verified at commit b1824db; later commits change only this README.
+- The Simulator build ran from an empty `build/` folder after the clean library build. Library and app code verified at commit 63b931e (v1.1.0; v1.0.0 was verified at b1824db); later commits change only this README.
 - CI ([workflow](.github/workflows/ci.yml), [first run](https://github.com/rajatslakhina/auto-mode-boundary-article-demo/actions/runs/46654809872)): the `library` job (clean `swift build -Xswiftc -warnings-as-errors` and `swift test` on a hosted `macos-26` runner) passed. The `demo-on-simulator` job was not picked up by a hosted macOS runner on the first attempt (GitHub reported capacity constraints) and was re-queued; the Simulator evidence above is from the local run.
 
 ## Sources
